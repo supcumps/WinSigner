@@ -1,0 +1,39 @@
+# Xojo build output
+Builds - WInsigner/
+*.debug.app/
+
+# macOS metadata
+.DS_Store
+
+# Xojo IDE state (window positions etc. — not source)
+*.xojo_uistate
+
+# Xojo 2026r4 agent server / agentic mode files (generated per machine)
+XojoAgentServer.json
+XojoCompileErrors.json
+XojoCompileErrors.txt
+XojoRunProject.txt
+XojoStack.json
+AGENTS.md
+XOJO-AGENT-SERVER.md
+XOJO-CODING.md
+XOJO-SOURCE-FORMAT.md
+
+IconResizerExport/
+
+# Certificates and keys — never commit
+*.pfx
+*.p12
+*.pem
+*.key
+*.pvk
+*.spc
+*.cer
+*.crt
+
+# Office/editor lock files
+.~lock*
+~$*
+
+*.zip
+.WInSigner
