@@ -81,6 +81,7 @@ Begin DesktopWindow MainWindow
       LockRight       =   True
       LockTop         =   True
       MaximumCharactersAllowed=   0
+      Multiline       =   False
       Password        =   False
       ReadOnly        =   False
       Scope           =   0
@@ -185,6 +186,7 @@ Begin DesktopWindow MainWindow
       LockRight       =   True
       LockTop         =   True
       MaximumCharactersAllowed=   0
+      Multiline       =   False
       Password        =   False
       ReadOnly        =   False
       Scope           =   0
@@ -289,6 +291,7 @@ Begin DesktopWindow MainWindow
       LockRight       =   True
       LockTop         =   True
       MaximumCharactersAllowed=   0
+      Multiline       =   False
       Password        =   True
       ReadOnly        =   False
       Scope           =   0
@@ -393,6 +396,7 @@ Begin DesktopWindow MainWindow
       LockRight       =   True
       LockTop         =   True
       MaximumCharactersAllowed=   0
+      Multiline       =   False
       Password        =   False
       ReadOnly        =   False
       Scope           =   0
@@ -466,6 +470,7 @@ Begin DesktopWindow MainWindow
       LockRight       =   True
       LockTop         =   True
       MaximumCharactersAllowed=   0
+      Multiline       =   False
       Password        =   False
       ReadOnly        =   False
       Scope           =   0
@@ -689,6 +694,59 @@ End
 
 #tag WindowCode
 	#tag Method, Flags = &h21
+		Private Function CreateTestCertificate(password As String) As FolderItem
+		  // Make a self-signed code-signing certificate for testing, saved to the
+		  // Desktop as test.pfx. Uses macOS's own /usr/bin/openssl.
+		  Var tempDir As FolderItem = SpecialFolder.Temporary
+		  Var keyFile As FolderItem = tempDir.Child("winsigner_key.pem")
+		  Var certFile As FolderItem = tempDir.Child("winsigner_cert.pem")
+		  Var passFile As FolderItem = tempDir.Child("winsigner_pass.txt")
+		  Var pfxFile As FolderItem = SpecialFolder.Desktop.Child("test.pfx")
+		  Var result As FolderItem = Nil
+		  
+		  Try
+		    // The export password goes in a file, not on the command line, so
+		    // openssl does not stop to ask for it and it is not visible in ps.
+		    Var t As TextOutputStream = TextOutputStream.Create(passFile)
+		    t.Write(password)
+		    t.Close
+		    
+		    Var qKey As String = QuotePath(keyFile.NativePath)
+		    Var qCert As String = QuotePath(certFile.NativePath)
+		    Var qPass As String = QuotePath(passFile.NativePath)
+		    Var qPfx As String = QuotePath(pfxFile.NativePath)
+		    
+		    Var cmd1 As String = "/usr/bin/openssl req -x509 -newkey rsa:3072 -keyout " + qKey + " -out " + qCert + " -days 365 -nodes -subj '/CN=My Test Signing Certificate' 2>&1"
+		    Var cmd2 As String = "/usr/bin/openssl pkcs12 -export -out " + qPfx + " -inkey " + qKey + " -in " + qCert + " -passout file:" + qPass + " 2>&1"
+		    
+		    Var code1 As Integer = RunTool(cmd1)
+		    If code1 = 0 Then
+		      Var code2 As Integer = RunTool(cmd2)
+		      If code2 = 0 And pfxFile.Exists Then
+		        result = pfxFile
+		      End If
+		    End If
+		  Catch e As RuntimeException
+		    txtOutput.Text = "Certificate error: " + e.Message
+		  End Try
+		  
+		  // Always remove the unencrypted private key and the password file
+		  Var tempFiles() As FolderItem = Array(keyFile, certFile, passFile)
+		  For Each f As FolderItem In tempFiles
+		    Try
+		      If f.Exists Then
+		        f.Remove
+		      End If
+		    Catch e As RuntimeException
+		      System.DebugLog("CreateTestCertificate cleanup: " + e.Message)
+		    End Try
+		  Next
+		  
+		  Return result
+		End Function
+	#tag EndMethod
+
+	#tag Method, Flags = &h21
 		Private Function QuotePath(p As String) As String
 		  // Wrap a path/value in single quotes, escaping any embedded single quotes,
 		  // so it is safe to pass through /bin/sh via the Shell class.
@@ -740,60 +798,6 @@ End
 	#tag EndMethod
 
 
-	#tag Method, Flags = &h21
-		Private Function CreateTestCertificate(password As String) As FolderItem
-		  // Make a self-signed code-signing certificate for testing, saved to the
-		  // Desktop as test.pfx. Uses macOS's own /usr/bin/openssl.
-		  Var tempDir As FolderItem = SpecialFolder.Temporary
-		  Var keyFile As FolderItem = tempDir.Child("winsigner_key.pem")
-		  Var certFile As FolderItem = tempDir.Child("winsigner_cert.pem")
-		  Var passFile As FolderItem = tempDir.Child("winsigner_pass.txt")
-		  Var pfxFile As FolderItem = SpecialFolder.Desktop.Child("test.pfx")
-		  Var result As FolderItem = Nil
-		
-		  Try
-		    // The export password goes in a file, not on the command line, so
-		    // openssl does not stop to ask for it and it is not visible in ps.
-		    Var t As TextOutputStream = TextOutputStream.Create(passFile)
-		    t.Write(password)
-		    t.Close
-		
-		    Var qKey As String = QuotePath(keyFile.NativePath)
-		    Var qCert As String = QuotePath(certFile.NativePath)
-		    Var qPass As String = QuotePath(passFile.NativePath)
-		    Var qPfx As String = QuotePath(pfxFile.NativePath)
-		
-		    Var cmd1 As String = "/usr/bin/openssl req -x509 -newkey rsa:3072 -keyout " + qKey + " -out " + qCert + " -days 365 -nodes -subj '/CN=My Test Signing Certificate' 2>&1"
-		    Var cmd2 As String = "/usr/bin/openssl pkcs12 -export -out " + qPfx + " -inkey " + qKey + " -in " + qCert + " -passout file:" + qPass + " 2>&1"
-		
-		    Var code1 As Integer = RunTool(cmd1)
-		    If code1 = 0 Then
-		      Var code2 As Integer = RunTool(cmd2)
-		      If code2 = 0 And pfxFile.Exists Then
-		        result = pfxFile
-		      End If
-		    End If
-		  Catch e As RuntimeException
-		    txtOutput.Text = "Certificate error: " + e.Message
-		  End Try
-		
-		  // Always remove the unencrypted private key and the password file
-		  Var tempFiles() As FolderItem = Array(keyFile, certFile, passFile)
-		  For Each f As FolderItem In tempFiles
-		    Try
-		      If f.Exists Then
-		        f.Remove
-		      End If
-		    Catch e As RuntimeException
-		      System.DebugLog("CreateTestCertificate cleanup: " + e.Message)
-		    End Try
-		  Next
-		
-		  Return result
-		End Function
-	#tag EndMethod
-
-
 #tag EndWindowCode
 
 #tag Events btnBrowseExe
@@ -832,6 +836,45 @@ End
 		  Catch e As RuntimeException
 		    Var msg As String = "Could not open the file dialog: " + e.Message
 		    MessageBox(msg)
+		  End Try
+		End Sub
+	#tag EndEvent
+#tag EndEvents
+#tag Events btnTestCert
+	#tag Event
+		Sub Pressed()
+		  // Make a self-signed test certificate on the Desktop, protected by the
+		  // password typed in the Password field, and select it for signing.
+		  Try
+		    Var pw As String = txtPassword.Text
+		    If pw.Trim = "" Then
+		      MessageBox("Type a password for the new test certificate in the Password box first.")
+		      Return
+		    End If
+		    
+		    Var existing As FolderItem = SpecialFolder.Desktop.Child("test.pfx")
+		    If existing.Exists Then
+		      Var d As New MessageDialog
+		      d.Message = "test.pfx already exists on your Desktop."
+		      d.Explanation = "Replace it with a new test certificate? The old certificate will be lost."
+		      d.ActionButton.Caption = "Replace"
+		      d.CancelButton.Visible = True
+		      Var btn As MessageDialogButton = d.ShowModal
+		      If btn <> d.ActionButton Then
+		        Return
+		      End If
+		    End If
+		    
+		    Var pfx As FolderItem = CreateTestCertificate(pw)
+		    If pfx <> Nil Then
+		      txtPfx.Text = pfx.NativePath
+		      MessageBox("Test certificate saved to your Desktop as test.pfx and selected for signing. Windows will treat it as untrusted: use it for testing only.")
+		    Else
+		      MessageBox("Could not create the test certificate. See the output log.")
+		    End If
+		  Catch e As RuntimeException
+		    Var errMsg As String = "Test certificate error: " + e.Message
+		    MessageBox(errMsg)
 		  End Try
 		End Sub
 	#tag EndEvent
@@ -973,45 +1016,6 @@ End
 		Sub Pressed()
 		  // Open the MSI creation window.
 		  MSIWindow.Show
-		End Sub
-	#tag EndEvent
-#tag EndEvents
-#tag Events btnTestCert
-	#tag Event
-		Sub Pressed()
-		  // Make a self-signed test certificate on the Desktop, protected by the
-		  // password typed in the Password field, and select it for signing.
-		  Try
-		    Var pw As String = txtPassword.Text
-		    If pw.Trim = "" Then
-		      MessageBox("Type a password for the new test certificate in the Password box first.")
-		      Return
-		    End If
-		
-		    Var existing As FolderItem = SpecialFolder.Desktop.Child("test.pfx")
-		    If existing.Exists Then
-		      Var d As New MessageDialog
-		      d.Message = "test.pfx already exists on your Desktop."
-		      d.Explanation = "Replace it with a new test certificate? The old certificate will be lost."
-		      d.ActionButton.Caption = "Replace"
-		      d.CancelButton.Visible = True
-		      Var btn As MessageDialogButton = d.ShowModal
-		      If btn <> d.ActionButton Then
-		        Return
-		      End If
-		    End If
-		
-		    Var pfx As FolderItem = CreateTestCertificate(pw)
-		    If pfx <> Nil Then
-		      txtPfx.Text = pfx.NativePath
-		      MessageBox("Test certificate saved to your Desktop as test.pfx and selected for signing. Windows will treat it as untrusted: use it for testing only.")
-		    Else
-		      MessageBox("Could not create the test certificate. See the output log.")
-		    End If
-		  Catch e As RuntimeException
-		    Var errMsg As String = "Test certificate error: " + e.Message
-		    MessageBox(errMsg)
-		  End Try
 		End Sub
 	#tag EndEvent
 #tag EndEvents
