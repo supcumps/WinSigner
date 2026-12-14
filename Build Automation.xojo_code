@@ -7,8 +7,8 @@
 				Begin BuildProjectStep Build
 				End
 				Begin SignProjectStep Sign
-				  DeveloperID=
-				  macOSEntitlements={"App Sandbox":"False","Hardened Runtime":"False","Notarize":"False","UserEntitlements":""}
+				  DeveloperID=Developer ID Application: Philip Cumpston (QY9RW8WAP4)
+				  macOSEntitlements={"App Sandbox":"False","Hardened Runtime":"True","Notarize":"True","UserEntitlements":""}
 				End
 			End
 			Begin BuildStepList Windows
