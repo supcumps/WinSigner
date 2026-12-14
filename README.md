@@ -13,6 +13,16 @@ WinSigner is a graphical front end for two open-source command-line tools:
 
 ---
 
+## Download
+
+**[Download the latest release](https://github.com/supcumps/WinSigner/releases/latest)**: unzip and drag `WInsigner.app` to your Applications folder.
+
+The app is a Universal build (Apple Silicon and Intel), signed with a Developer ID and notarised by Apple, so it opens without Gatekeeper warnings. You still need Homebrew's `osslsigncode` (and `msitools` for MSI creation); see [Requirements](#requirements) below.
+
+You only need Xojo if you want to build WinSigner from source.
+
+---
+
 ## Why sign a Windows application?
 
 Windows checks downloaded programs for a digital signature. An unsigned
